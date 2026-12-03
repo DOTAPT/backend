@@ -1,0 +1,140 @@
+import asyncio
+from datetime import datetime
+
+from app.core.processor.counterpick import rank
+from app.domain.errors import DomainError
+from app.domain.schemas import Hero, Patch, Recommendations
+from app.infrastructure.game_api import GameDataService
+
+
+class Game:
+    def __init__(self, source: GameDataService):
+        self.source = source
+
+    async def heroes(self, name: str = "") -> list[Hero]:
+        return self.catalog((await self.source.get("heroStats", 21600)).data, name)
+
+    @staticmethod
+    def catalog(rows: list[dict], name: str = "") -> list[Hero]:
+        result = []
+        for row in rows:
+            portrait = row.get("img")
+            hero = Hero(
+                id=row["id"],
+                name=row["localized_name"],
+                attribute=row.get("primary_attr"),
+                attack_type=row.get("attack_type"),
+                roles=row.get("roles", []),
+                image_url=f"https://cdn.cloudflare.steamstatic.com{portrait.split('?')[0]}"
+                if portrait
+                else None,
+            )
+            if name.strip().casefold() in hero.name.casefold():
+                result.append(hero)
+        return result
+
+    async def check_hero(self, hero_id: int) -> None:
+        if not any(hero.id == hero_id for hero in await self.heroes()):
+            raise DomainError(404, "Hero not found")
+
+    async def recommendations(self, enemies: list[int]) -> Recommendations:
+        stats = await self.source.get("heroStats", 21600)
+        heroes = self.catalog(stats.data)
+        if not set(enemies).issubset({hero.id for hero in heroes}):
+            raise DomainError(422, "Unknown enemy hero")
+        snapshots = await asyncio.gather(
+            *(self.source.get(f"heroes/{enemy}/matchups", 900) for enemy in enemies)
+        )
+        samples = []
+        for snapshot in snapshots:
+            sample = {}
+            for row in snapshot.data:
+                wins, games = int(row["wins"]), int(row["games_played"])
+                if games > 0 and 0 <= wins <= games:
+                    sample[int(row["hero_id"])] = (wins, games)
+            samples.append(sample)
+        ranked = rank(heroes, enemies, samples)
+        # Ten hero picks per completed match. Only derive a denominator from a complete sample.
+        picks = [row.get("pro_pick") for row in stats.data]
+        total = sum(picks) if all(isinstance(p, int) and p >= 0 for p in picks) else 0
+        by_id = {row["id"]: row for row in stats.data}
+        for result in ranked:
+            row = by_id[result.hero_id]
+            count, wins = row.get("pro_pick"), row.get("pro_win")
+            if count and wins is not None and 0 <= wins <= count:
+                result.win_rate = 100 * wins / count
+            if total and total % 10 == 0 and count is not None:
+                result.pick_rate = 1000 * count / total
+        ranked.sort(
+            key=lambda r: (
+                -r.score,
+                -(r.win_rate if r.win_rate is not None else -1),
+                -(r.pick_rate if r.pick_rate is not None else -1),
+                r.hero_id,
+            )
+        )
+        if not ranked:
+            raise DomainError(503, "Insufficient comparable matchup statistics")
+        return Recommendations(
+            recommendations=ranked, fetched_at=min(s.fetched_at for s in snapshots)
+        )
+
+    async def patches(self) -> list[Patch]:
+        snapshot = await self.source.get("constants/patch", 3600)
+        return [
+            Patch(
+                id=row["id"],
+                version=row["name"],
+                release_date=datetime.fromisoformat(row["date"]).date(),
+                details_url=f"https://www.dota2.com/patches/{row['name']}",
+            )
+            for row in reversed(snapshot.data)
+        ]
+
+    async def builds(self, hero: int) -> dict:
+        await self.check_hero(hero)
+        snapshot = await self.source.get(f"heroes/{hero}/matches", 3600)
+        matches = list(dict.fromkeys(int(row["match_id"]) for row in snapshot.data))[:5]
+        return {
+            "hero_id": hero,
+            "patch": None,
+            "builds": [{"id": f"{hero}:{m}", "name": f"Матч {m}"} for m in matches],
+        }
+
+    async def build(self, hero: int, match: int) -> dict:
+        snapshot = await self.source.get(f"matches/{match}", 3600, mapping=True)
+        player = next(
+            (p for p in snapshot.data["players"] if p["hero_id"] == hero), None
+        )
+        if player is None:
+            raise DomainError(404, "Build not found")
+        upgrades = player.get("ability_upgrades_arr") or []
+        names = (
+            (await self.source.get("constants/ability_ids", 21600, mapping=True)).data
+            if upgrades
+            else {}
+        )
+        abilities, talents = [], []
+        for order, ability in enumerate(upgrades, 1):
+            key = names.get(str(ability), "")
+            target = talents if key.startswith("special_bonus_") else abilities
+            target.append({"id": ability, "name": key or None, "order": order})
+        items = [
+            {"id": row["key"], "order": i, "time": row["time"]}
+            for i, row in enumerate(player.get("purchase_log") or [], 1)
+        ]
+        patch_id = snapshot.data.get("patch")
+        version = None
+        if patch_id is not None:
+            version = next(
+                (p.version for p in await self.patches() if p.id == patch_id), None
+            )
+        return {
+            "id": f"{hero}:{match}",
+            "name": f"Матч {match}",
+            "hero_id": hero,
+            "patch": version,
+            "items": items,
+            "abilities": abilities,
+            "talents": talents,
+        }
