@@ -2,7 +2,15 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field, PositiveInt, TypeAdapter
+from pydantic import (
+    BaseModel,
+    Field,
+    HttpUrl,
+    PositiveInt,
+    TypeAdapter,
+    ValidationError,
+    field_validator,
+)
 
 
 class HeroRow(BaseModel):
@@ -26,10 +34,23 @@ class PatchRow(BaseModel):
     id: int
     name: str
     date: datetime
+    details_url: str | None = None
+
+    @field_validator("details_url")
+    @classmethod
+    def https_link(cls, value: str | None) -> str | None:
+        if value:
+            try:
+                if HttpUrl(value).scheme == "https":
+                    return value
+            except ValidationError:
+                pass
+        return None
 
 
 class MatchRef(BaseModel):
     match_id: PositiveInt
+    patch: int | None = None
 
 
 class Purchase(BaseModel):

@@ -170,3 +170,11 @@ async def test_b11_five_known_enemies_reach_ranking():
     draft = Draft(enemy_hero_ids=enemies)
     result = await game_with(resources).recommendations(draft.enemy_hero_ids)
     assert [r.hero_id for r in result.recommendations] == [14]
+
+
+@pytest.mark.parametrize("second_patch", [59, None])
+async def test_build_list_has_no_shared_version_for_mixed_or_unknown_patches(rows, second_patch):
+    game = game_with({"heroStats": rows, "heroes/2/matches": [
+        {"match_id": 100, "patch": 58}, {"match_id": 101, "patch": second_patch},
+    ]})
+    assert (await game.builds(2))["patch"] is None
