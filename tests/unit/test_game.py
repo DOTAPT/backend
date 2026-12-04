@@ -201,7 +201,6 @@ async def test_build_list_has_no_shared_version_for_mixed_or_unknown_patches(
         "blood_grenade",
         "tango",
         "flask",
-        "tpscroll",
         "aghanims_shard",
         "ultimate_scepter_2",
     ],
@@ -214,8 +213,11 @@ async def test_build_keeps_starting_consumables_and_filters_later_purchases(cons
                     {
                         "hero_id": 2,
                         "purchase_log": [
+                            {"key": "tpscroll", "time": -60},
                             {"key": consumable, "time": -45},
+                            {"key": "tpscroll", "time": 0},
                             {"key": consumable, "time": 0},
+                            {"key": "tpscroll", "time": 1},
                             {"key": consumable, "time": 1},
                             {"key": "boots", "time": 30},
                             {"key": "magic_wand", "time": 60},

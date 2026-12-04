@@ -49,7 +49,6 @@ CONSUMABLE_ITEMS = frozenset(
         "tango_single",
         "tome_of_aghanim",
         "tome_of_knowledge",
-        "tpscroll",
         "ultimate_scepter_2",
         "ultimate_scepter_roshan",
         "ward_dispenser",
@@ -188,7 +187,8 @@ class Game:
         purchases = [
             row
             for row in player.get("purchase_log") or []
-            if row["time"] <= 0 or row["key"] not in CONSUMABLE_ITEMS
+            if row["key"] != "tpscroll"
+            and (row["time"] <= 0 or row["key"] not in CONSUMABLE_ITEMS)
         ]
         items = [
             {"id": row["key"], "order": i, "time": row["time"]}
