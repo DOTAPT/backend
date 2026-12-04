@@ -2,6 +2,7 @@ from datetime import UTC, date, datetime
 from unittest.mock import create_autospec
 
 import pytest
+
 from app.core.service.game import Game
 from app.domain.errors import DomainError
 from app.domain.schemas import Draft
@@ -173,8 +174,46 @@ async def test_b11_five_known_enemies_reach_ranking():
 
 
 @pytest.mark.parametrize("second_patch", [59, None])
-async def test_build_list_has_no_shared_version_for_mixed_or_unknown_patches(rows, second_patch):
-    game = game_with({"heroStats": rows, "heroes/2/matches": [
-        {"match_id": 100, "patch": 58}, {"match_id": 101, "patch": second_patch},
-    ]})
+async def test_build_list_has_no_shared_version_for_mixed_or_unknown_patches(
+    rows, second_patch
+):
+    game = game_with(
+        {
+            "heroStats": rows,
+            "heroes/2/matches": [
+                {"match_id": 100, "patch": 58},
+                {"match_id": 101, "patch": second_patch},
+            ],
+        }
+    )
     assert (await game.builds(2))["patch"] is None
+
+
+async def test_build_keeps_starting_wards_and_filters_later_wards():
+    game = game_with(
+        {
+            "matches/100": {
+                "players": [
+                    {
+                        "hero_id": 2,
+                        "purchase_log": [
+                            {"key": "ward_sentry", "time": -45},
+                            {"key": "ward_observer", "time": 0},
+                            {"key": "ward_sentry", "time": 1},
+                            {"key": "boots", "time": 30},
+                            {"key": "ward_observer", "time": 60},
+                            {"key": "ward_dispenser", "time": 90},
+                            {"key": "blink", "time": 400},
+                        ],
+                    }
+                ],
+            }
+        }
+    )
+
+    assert (await game.build(2, 100))["items"] == [
+        {"id": "ward_sentry", "order": 1, "time": -45},
+        {"id": "ward_observer", "order": 2, "time": 0},
+        {"id": "boots", "order": 3, "time": 30},
+        {"id": "blink", "order": 4, "time": 400},
+    ]

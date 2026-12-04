@@ -6,6 +6,8 @@ from app.domain.errors import DomainError
 from app.domain.schemas import Hero, HeroCatalog, Patch, Recommendations
 from app.infrastructure.game_api import GameDataService
 
+EXCLUDED_AFTER_START = frozenset({"ward_observer", "ward_sentry", "ward_dispenser"})
+
 
 class Game:
     def __init__(self, source: GameDataService):
@@ -133,9 +135,14 @@ class Game:
             key = names.get(str(ability), "")
             target = talents if key.startswith("special_bonus_") else abilities
             target.append({"id": ability, "name": key or None, "order": order})
+        purchases = [
+            row
+            for row in player.get("purchase_log") or []
+            if row["time"] <= 0 or row["key"] not in EXCLUDED_AFTER_START
+        ]
         items = [
             {"id": row["key"], "order": i, "time": row["time"]}
-            for i, row in enumerate(player.get("purchase_log") or [], 1)
+            for i, row in enumerate(purchases, 1)
         ]
         patch_id = snapshot.data.get("patch")
         version = None
