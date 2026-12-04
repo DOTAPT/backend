@@ -189,7 +189,24 @@ async def test_build_list_has_no_shared_version_for_mixed_or_unknown_patches(
     assert (await game.builds(2))["patch"] is None
 
 
-async def test_build_keeps_starting_wards_and_filters_later_wards():
+@pytest.mark.parametrize(
+    "consumable",
+    [
+        "ward_sentry",
+        "ward_observer",
+        "ward_dispenser",
+        "clarity",
+        "smoke_of_deceit",
+        "dust",
+        "blood_grenade",
+        "tango",
+        "flask",
+        "tpscroll",
+        "aghanims_shard",
+        "ultimate_scepter_2",
+    ],
+)
+async def test_build_keeps_starting_consumables_and_filters_later_purchases(consumable):
     game = game_with(
         {
             "matches/100": {
@@ -197,12 +214,12 @@ async def test_build_keeps_starting_wards_and_filters_later_wards():
                     {
                         "hero_id": 2,
                         "purchase_log": [
-                            {"key": "ward_sentry", "time": -45},
-                            {"key": "ward_observer", "time": 0},
-                            {"key": "ward_sentry", "time": 1},
+                            {"key": consumable, "time": -45},
+                            {"key": consumable, "time": 0},
+                            {"key": consumable, "time": 1},
                             {"key": "boots", "time": 30},
-                            {"key": "ward_observer", "time": 60},
-                            {"key": "ward_dispenser", "time": 90},
+                            {"key": "magic_wand", "time": 60},
+                            {"key": "bottle", "time": 90},
                             {"key": "blink", "time": 400},
                         ],
                     }
@@ -212,8 +229,10 @@ async def test_build_keeps_starting_wards_and_filters_later_wards():
     )
 
     assert (await game.build(2, 100))["items"] == [
-        {"id": "ward_sentry", "order": 1, "time": -45},
-        {"id": "ward_observer", "order": 2, "time": 0},
+        {"id": consumable, "order": 1, "time": -45},
+        {"id": consumable, "order": 2, "time": 0},
         {"id": "boots", "order": 3, "time": 30},
-        {"id": "blink", "order": 4, "time": 400},
+        {"id": "magic_wand", "order": 4, "time": 60},
+        {"id": "bottle", "order": 5, "time": 90},
+        {"id": "blink", "order": 6, "time": 400},
     ]

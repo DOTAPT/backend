@@ -6,7 +6,57 @@ from app.domain.errors import DomainError
 from app.domain.schemas import Hero, HeroCatalog, Patch, Recommendations
 from app.infrastructure.game_api import GameDataService
 
-EXCLUDED_AFTER_START = frozenset({"ward_observer", "ward_sentry", "ward_dispenser"})
+# OpenDota purchase_log keys for items consumed on use or when granted.
+CONSUMABLE_ITEMS = frozenset(
+    {
+        "aghanims_shard",
+        "aghanims_shard_roshan",
+        "black_grimoire",
+        "blood_grenade",
+        "branches",
+        "cheese",
+        "clarity",
+        "courier",
+        "dust",
+        "elixer",
+        "enchanted_mango",
+        "faerie_fire",
+        "famango",
+        "flask",
+        "flying_courier",
+        "foragers_health",
+        "foragers_mana",
+        "foragers_stats",
+        "fusion_rune",
+        "great_famango",
+        "greater_faerie_fire",
+        "greater_famango",
+        "horn_of_battle",
+        "horn_of_battle_greater",
+        "ironwood_tree",
+        "madstone_bundle",
+        "mango_tree",
+        "moon_shard",
+        "mutation_tombstone",
+        "refresher_shard",
+        "repair_kit",
+        "roshans_banner",
+        "royal_jelly",
+        "royale_with_cheese",
+        "smoke_of_deceit",
+        "stone_of_recall",
+        "tango",
+        "tango_single",
+        "tome_of_aghanim",
+        "tome_of_knowledge",
+        "tpscroll",
+        "ultimate_scepter_2",
+        "ultimate_scepter_roshan",
+        "ward_dispenser",
+        "ward_observer",
+        "ward_sentry",
+    }
+)
 
 
 class Game:
@@ -138,7 +188,7 @@ class Game:
         purchases = [
             row
             for row in player.get("purchase_log") or []
-            if row["time"] <= 0 or row["key"] not in EXCLUDED_AFTER_START
+            if row["time"] <= 0 or row["key"] not in CONSUMABLE_ITEMS
         ]
         items = [
             {"id": row["key"], "order": i, "time": row["time"]}
