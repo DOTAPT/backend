@@ -18,6 +18,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD}@db/dotapt
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      CORS_ORIGINS: ${CORS_ORIGINS-http://localhost:8081,http://127.0.0.1:8081}
     ports: ["8020:8020"]
     depends_on:
       db:
