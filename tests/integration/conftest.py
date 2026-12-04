@@ -22,7 +22,12 @@ def cache(client):
 
     class CacheProbe:
         def key(self, resource):
-            return space.prefix + "dotapt:opendota:v1:" + resource
+            revision = (
+                "v2"
+                if resource.startswith("matches/") or resource.endswith("/matches")
+                else "v1"
+            )
+            return f"{space.prefix}dotapt:opendota:{revision}:{resource}"
 
         def snapshot(self, resource):
             raw = client.portal.call(space.redis.get, self.key(resource))

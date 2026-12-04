@@ -51,6 +51,9 @@ class PatchRow(BaseModel):
 class MatchRef(BaseModel):
     match_id: PositiveInt
     patch: int | None = None
+    start_time: int | None = None
+    player_slot: int | None = None
+    radiant_win: bool | None = None
 
 
 class Purchase(BaseModel):
@@ -60,6 +63,7 @@ class Purchase(BaseModel):
 
 class Player(BaseModel):
     hero_id: int
+    player_slot: int | None = None
     purchase_log: list[Purchase] | None = None
     ability_upgrades_arr: list[int] | None = None
 
@@ -67,6 +71,8 @@ class Player(BaseModel):
 class Match(BaseModel):
     players: list[Player]
     patch: int | None = None
+    start_time: int | None = None
+    radiant_win: bool | None = None
 
 
 schemas = {

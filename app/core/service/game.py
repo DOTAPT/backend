@@ -58,6 +58,31 @@ CONSUMABLE_ITEMS = frozenset(
 )
 
 
+def match_won(player_slot: int | None, radiant_win: bool | None) -> bool | None:
+    if player_slot is None or radiant_win is None:
+        return None
+    return (player_slot < 128) == radiant_win
+
+
+def match_patch(
+    patch_id: int | None, start_time: int | None, patches: list[dict]
+) -> str | None:
+    if patch_id is not None:
+        version = next((row["name"] for row in patches if row["id"] == patch_id), None)
+        if version is not None:
+            return version
+    if start_time is None:
+        return None
+    dated = (
+        (datetime.fromisoformat(row["date"]).timestamp(), row["name"])
+        for row in patches
+    )
+    _, version = max(
+        (entry for entry in dated if entry[0] <= start_time), default=(0, None)
+    )
+    return version
+
+
 class Game:
     def __init__(self, source: GameDataService):
         self.source = source
@@ -151,19 +176,33 @@ class Game:
     async def builds(self, hero: int) -> dict:
         await self.check_hero(hero)
         snapshot = await self.source.get(f"heroes/{hero}/matches", 3600)
-        matches = list(dict.fromkeys(int(row["match_id"]) for row in snapshot.data))[:5]
-        patches = {
-            row.get("patch") for row in snapshot.data if row["match_id"] in matches
-        }
-        version = None
-        if len(patches) == 1 and None not in patches:
-            version = next(
-                (p.version for p in await self.patches() if p.id in patches), None
+        matches = {}
+        for row in snapshot.data:
+            matches.setdefault(row["match_id"], row)
+            if len(matches) == 5:
+                break
+        patches = (
+            (await self.source.get("constants/patch", 3600)).data
+            if any(
+                row.get("patch") is not None or row.get("start_time") is not None
+                for row in matches.values()
             )
+            else []
+        )
+        builds = [
+            {
+                "id": f"{hero}:{match_id}",
+                "name": f"Матч {match_id}",
+                "patch": match_patch(row.get("patch"), row.get("start_time"), patches),
+                "won": match_won(row.get("player_slot"), row.get("radiant_win")),
+            }
+            for match_id, row in matches.items()
+        ]
+        versions = {build["patch"] for build in builds}
         return {
             "hero_id": hero,
-            "patch": version,
-            "builds": [{"id": f"{hero}:{m}", "name": f"Матч {m}"} for m in matches],
+            "patch": next(iter(versions)) if len(versions) == 1 else None,
+            "builds": builds,
         }
 
     async def build(self, hero: int, match: int) -> dict:
@@ -195,16 +234,21 @@ class Game:
             for i, row in enumerate(purchases, 1)
         ]
         patch_id = snapshot.data.get("patch")
-        version = None
-        if patch_id is not None:
-            version = next(
-                (p.version for p in await self.patches() if p.id == patch_id), None
-            )
+        start_time = snapshot.data.get("start_time")
+        patches = (
+            (await self.source.get("constants/patch", 3600)).data
+            if patch_id is not None or start_time is not None
+            else []
+        )
+        version = match_patch(patch_id, start_time, patches)
         return {
             "id": f"{hero}:{match}",
             "name": f"Матч {match}",
             "hero_id": hero,
             "patch": version,
+            "won": match_won(
+                player.get("player_slot"), snapshot.data.get("radiant_win")
+            ),
             "items": items,
             "abilities": abilities,
             "talents": talents,

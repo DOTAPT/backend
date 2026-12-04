@@ -180,6 +180,7 @@ async def test_build_list_has_no_shared_version_for_mixed_or_unknown_patches(
     game = game_with(
         {
             "heroStats": rows,
+            "constants/patch": [PATCH],
             "heroes/2/matches": [
                 {"match_id": 100, "patch": 58},
                 {"match_id": 101, "patch": second_patch},
@@ -237,4 +238,38 @@ async def test_build_keeps_starting_consumables_and_filters_later_purchases(cons
         {"id": "magic_wand", "order": 4, "time": 60},
         {"id": "bottle", "order": 5, "time": 90},
         {"id": "blink", "order": 6, "time": 400},
+    ]
+
+
+async def test_build_list_resolves_each_match_patch_and_outcome(rows):
+    later = {"id": 59, "name": "7.39", "date": "2025-05-22T13:00:00Z"}
+    release = int(datetime.fromisoformat(later["date"]).timestamp())
+    game = game_with(
+        {
+            "heroStats": rows,
+            "constants/patch": [PATCH, later],
+            "heroes/2/matches": [
+                {
+                    "match_id": 101,
+                    "start_time": release,
+                    "player_slot": 129,
+                    "radiant_win": False,
+                    "radiant": False,
+                },
+                {
+                    "match_id": 100,
+                    "start_time": release - 1,
+                    "player_slot": 1,
+                    "radiant_win": False,
+                },
+                {"match_id": 99},
+            ],
+        }
+    )
+    result = await game.builds(2)
+    assert result["patch"] is None
+    assert [(row["patch"], row["won"]) for row in result["builds"]] == [
+        ("7.39", True),
+        ("7.38", False),
+        (None, None),
     ]

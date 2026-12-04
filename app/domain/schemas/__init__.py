@@ -122,6 +122,8 @@ class Patch(BaseModel):
 class BuildSummary(BaseModel):
     id: str
     name: str
+    patch: str | None = None
+    won: bool | None = None
 
 
 class BuildList(BaseModel):
@@ -144,7 +146,6 @@ class Upgrade(BaseModel):
 
 class Build(BuildSummary):
     hero_id: int
-    patch: str | None
     items: list[Purchase]
     abilities: list[Upgrade]
     talents: list[Upgrade]

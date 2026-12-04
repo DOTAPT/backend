@@ -25,7 +25,11 @@ class GameDataService:
         self.limit = asyncio.Semaphore(5)
 
     async def get(self, resource: str, ttl: int, *, mapping: bool = False) -> Snapshot:
-        key = f"dotapt:opendota:v1:{resource}"
+        is_match_resource = resource.startswith("matches/") or resource.endswith(
+            "/matches"
+        )
+        revision = "v2" if is_match_resource else "v1"
+        key = f"dotapt:opendota:{revision}:{resource}"
         try:
             cached = await self.cache.get(key)
             if cached:
