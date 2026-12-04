@@ -3,7 +3,7 @@ from datetime import datetime
 
 from app.core.processor.counterpick import rank
 from app.domain.errors import DomainError
-from app.domain.schemas import Hero, Patch, Recommendations
+from app.domain.schemas import Hero, HeroCatalog, Patch, Recommendations
 from app.infrastructure.game_api import GameDataService
 
 
@@ -12,7 +12,13 @@ class Game:
         self.source = source
 
     async def heroes(self, name: str = "") -> list[Hero]:
-        return self.catalog((await self.source.get("heroStats", 21600)).data, name)
+        return (await self.hero_catalog(name)).heroes
+
+    async def hero_catalog(self, name: str = "") -> HeroCatalog:
+        snapshot = await self.source.get("heroStats", 21600)
+        return HeroCatalog(
+            heroes=self.catalog(snapshot.data, name), fetched_at=snapshot.fetched_at
+        )
 
     @staticmethod
     def catalog(rows: list[dict], name: str = "") -> list[Hero]:
@@ -86,7 +92,7 @@ class Game:
                 id=row["id"],
                 version=row["name"],
                 release_date=datetime.fromisoformat(row["date"]).date(),
-                details_url=f"https://www.dota2.com/patches/{row['name']}",
+                details_url=row.get("details_url"),
             )
             for row in reversed(snapshot.data)
         ]
@@ -95,9 +101,17 @@ class Game:
         await self.check_hero(hero)
         snapshot = await self.source.get(f"heroes/{hero}/matches", 3600)
         matches = list(dict.fromkeys(int(row["match_id"]) for row in snapshot.data))[:5]
+        patches = {
+            row.get("patch") for row in snapshot.data if row["match_id"] in matches
+        }
+        version = None
+        if len(patches) == 1 and None not in patches:
+            version = next(
+                (p.version for p in await self.patches() if p.id in patches), None
+            )
         return {
             "hero_id": hero,
-            "patch": None,
+            "patch": version,
             "builds": [{"id": f"{hero}:{m}", "name": f"Матч {m}"} for m in matches],
         }
 

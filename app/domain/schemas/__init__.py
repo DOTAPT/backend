@@ -68,7 +68,9 @@ class Tokens(Access):
 
 
 class Draft(Input):
-    enemy_hero_ids: list[PositiveInt] = Field(min_length=1, max_length=5)
+    enemy_hero_ids: list[Annotated[PositiveInt, Field(strict=True)]] = Field(
+        min_length=1, max_length=5
+    )
 
     @model_validator(mode="after")
     def unique(self):
@@ -84,6 +86,11 @@ class Hero(BaseModel):
     roles: list[str] = []
     attribute: str | None = None
     attack_type: str | None = None
+
+
+class HeroCatalog(BaseModel):
+    heroes: list[Hero]
+    fetched_at: datetime
 
 
 class Recommendation(BaseModel):

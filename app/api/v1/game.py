@@ -11,6 +11,7 @@ from app.domain.schemas import (
     FavoriteList,
     FavoriteState,
     Hero,
+    HeroCatalog,
     Patch,
     Recommendations,
 )
@@ -19,8 +20,8 @@ router = APIRouter(tags=["Game"])
 
 
 @router.get("/heroes")
-async def heroes(game: GameDep) -> dict[str, list[Hero]]:
-    return {"heroes": await game.heroes()}
+async def heroes(game: GameDep) -> HeroCatalog:
+    return await game.hero_catalog()
 
 
 @router.get("/heroes/search")

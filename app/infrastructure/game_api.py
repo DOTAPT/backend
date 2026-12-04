@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from datetime import UTC, datetime
 
 import httpx
@@ -8,6 +9,8 @@ from redis.exceptions import RedisError
 
 from app.domain.errors import DomainError
 from app.infrastructure.upstream import normalize
+
+logger = logging.getLogger(__name__)
 
 
 class Snapshot(BaseModel):
@@ -27,7 +30,9 @@ class GameDataService:
             cached = await self.cache.get(key)
             if cached:
                 return Snapshot.model_validate_json(cached)
-        except (RedisError, ValidationError):
+        except RedisError:
+            logger.warning("Redis read failed for %s", resource)
+        except ValidationError:
             pass
         try:
             async with self.limit:
@@ -44,5 +49,5 @@ class GameDataService:
         try:
             await self.cache.set(key, snapshot.model_dump_json(), ex=ttl)
         except RedisError:
-            pass
+            logger.warning("Redis write failed for %s", resource)
         return snapshot
